@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiger and Cows</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%90%AF%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A two-player Tiger and Cows board game on a 4x4 grid, played on one screen or online between two devices. One player places twelve cows and then moves them, the other moves four tigers that step around and eat cows by jumping over them. Cartoon tiger and cow pieces sit on a straw-coloured wooden board with undo, new game and a rules panel. Similar to traditional hunt games such as Bagh-Chal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2be45,#1c140b);--ink:light-dark(#24170a,#f6ead2);--soft:light-dark(#5a3e1c,#cdb48a);--panel:light-dark(#fff3d2,#2b2013);--wood:light-dark(#7a4a24,#5b351a);--wood2:light-dark(#5c3417,#3d2410);--c1:#f1dfa8;--c2:#e2c37c;--red:#c8371e;--orange:#e8731a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0}
+.sub{margin:6px 0 0;color:var(--soft)}
+.game{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start;margin-top:clamp(16px,3vw,28px)}
+@media(max-width:760px){.game{grid-template-columns:minmax(0,1fr)}}
+.frame{background:linear-gradient(160deg,var(--wood),var(--wood2));padding:clamp(10px,2.2vw,20px);border-radius:18px;box-shadow:0 14px 0 rgba(0,0,0,.18);max-width:560px;width:100%;justify-self:center}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;aspect-ratio:1;border-radius:8px;overflow:hidden}
+.cell{position:relative;border:0;padding:0;background:var(--c1);cursor:pointer;display:grid;place-items:center;font:inherit;color:#24170a;min-height:44px}
+.cell.alt{background:var(--c2)}
+.cell:focus-visible{outline:4px solid #1a5fd0;outline-offset:-4px;z-index:2}
+.cell svg{width:84%;height:84%;filter:drop-shadow(0 4px 0 rgba(60,30,5,.28))}
+.cell .co{position:absolute;left:5px;bottom:2px;font-size:13px;font-weight:600;opacity:.55;pointer-events:none}
+.cell.last{box-shadow:inset 0 0 0 4px rgba(122,74,36,.55)}
+.cell.sel{box-shadow:inset 0 0 0 5px #1a5fd0}
+.cell.tgt::after{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(26,95,208,.45)}
+.cell.place::after{content:"";position:absolute;width:18%;height:18%;border-radius:50%;background:rgba(90,62,28,.25)}
+.cell.jump::after{content:"";position:absolute;inset:14%;border-radius:50%;border:5px dashed var(--red)}
+.cell.prey svg{animation:shake .6s ease-in-out infinite}
+@keyframes shake{50%{transform:rotate(-6deg)}}
+@media(prefers-reduced-motion:reduce){.cell.prey svg{animation:none}}
+.side{display:grid;gap:16px}
+.card{background:var(--panel);border-radius:14px;padding:18px}
+.turn{display:flex;gap:14px;align-items:center}
+.turn svg{width:64px;height:64px;flex:none}
+.turn b{display:block;font-size:24px;line-height:1.15}
+.turn span{color:var(--soft)}
+.win{background:var(--red);color:#fff}
+.win span{color:#fff}
+.tally{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.tally p{margin:0 0 4px;font-weight:600}
+.tally .n{font-size:40px;font-weight:800;line-height:1}
+.dots{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+.dots i{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #24170a}
+.dots i.gone{background:var(--red);border-color:var(--red)}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+button.b{font:600 16px Rubik,system-ui,sans-serif;min-height:44px;padding:0 20px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.b.main{background:var(--ink);color:var(--bg)}
+button.b:disabled{opacity:.4;cursor:default}
+button.b:focus-visible{outline:3px solid #1a5fd0;outline-offset:2px}
+.opt{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.opt input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--red)}
+.note{margin:0 0 12px;color:var(--soft)}
+.note b{color:var(--ink)}
+.bad{color:var(--red)}
+.lnk{display:grid;gap:4px;margin-bottom:12px;font-weight:600}
+.lnk input{font:16px Rubik,system-ui,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:2px solid var(--ink);background:transparent;color:var(--ink);width:100%}
+#online h2{margin-bottom:6px}
+.log{max-height:180px;overflow:auto;margin:0;padding-left:22px;color:var(--soft)}
+.log li:last-child{color:var(--ink);font-weight:600}
+.rules{background:var(--wood2);color:#f6ead2}
+.rules .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:clamp(16px,3vw,40px)}
+h2{font-size:24px;margin:0 0 10px}
+.rules ul{margin:0;padding-left:20px}
+.rules li{margin-bottom:8px}
+.tag{display:inline-block;background:var(--orange);color:#24170a;font-weight:600;font-size:13px;border-radius:6px;padding:0 6px;margin-right:4px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="tiger" viewBox="0 0 100 100">
+   <circle cx="22" cy="24" r="14" fill="#d9620f"/><circle cx="78" cy="24" r="14" fill="#d9620f"/>
+   <circle cx="22" cy="25" r="7" fill="#f7d9b5"/><circle cx="78" cy="25" r="7" fill="#f7d9b5"/>
+   <ellipse cx="50" cy="56" rx="40" ry="37" fill="#f08a24"/>
+   <path d="M18 70 Q50 98 82 70 Q78 90 50 93 Q22 90 18 70Z" fill="#d9620f"/>
+   <path d="M50 20 l-5 12 h10z M38 22 l-3 10 h7z M62 22 l3 10 h-7z" fill="#1d1208"/>
+   <path d="M11 50 h14 l-12 5z M12 62 h13 l-11 6z M89 50 h-14 l12 5z M88 62 h-13 l11 6z" fill="#1d1208"/>
+   <ellipse cx="50" cy="71" rx="22" ry="16" fill="#fff6e8"/>
+   <ellipse cx="35" cy="50" rx="7" ry="8" fill="#fff"/><ellipse cx="65" cy="50" rx="7" ry="8" fill="#fff"/>
+   <ellipse cx="36" cy="51" rx="4" ry="6" fill="#2a6b1f"/><ellipse cx="64" cy="51" rx="4" ry="6" fill="#2a6b1f"/>
+   <ellipse cx="36" cy="51" rx="1.6" ry="4.5" fill="#000"/><ellipse cx="64" cy="51" rx="1.6" ry="4.5" fill="#000"/>
+   <path d="M43 62 h14 l-7 7z" fill="#e0607a"/>
+   <path d="M50 69 v5 M50 74 q-6 5 -11 1 M50 74 q6 5 11 1" stroke="#1d1208" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+   <path d="M30 74 h-14 M30 78 l-13 4 M70 74 h14 M70 78 l13 4" stroke="#1d1208" stroke-width="1.4" opacity=".6"/>
+  </symbol>
+  <symbol id="cow" viewBox="0 0 100 100">
+   <path d="M26 26 Q12 22 10 8 Q22 14 32 20z M74 26 Q88 22 90 8 Q78 14 68 20z" fill="#f4e7c8" stroke="#8a7650" stroke-width="2"/>
+   <ellipse cx="13" cy="40" rx="13" ry="7" fill="#fff" stroke="#2b2420" stroke-width="2" transform="rotate(-20 13 40)"/>
+   <ellipse cx="87" cy="40" rx="13" ry="7" fill="#fff" stroke="#2b2420" stroke-width="2" transform="rotate(20 87 40)"/>
+   <path d="M24 34 Q22 16 50 16 Q78 16 76 34 L74 70 Q50 78 26 70Z" fill="#fff" stroke="#2b2420" stroke-width="2"/>
+   <path d="M26 34 Q30 22 46 18 Q44 34 32 44 Q26 42 26 34Z" fill="#2b2420"/>
+   <path d="M70 46 Q62 40 66 30 Q74 30 75 38z" fill="#2b2420"/>
+   <circle cx="38" cy="46" r="5" fill="#fff"/><circle cx="38" cy="46" r="3.6" fill="#2b2420"/>
+   <circle cx="62" cy="46" r="4.5" fill="#2b2420"/>
+   <circle cx="39" cy="45" r="1.2" fill="#fff"/><circle cx="63" cy="45" r="1.2" fill="#fff"/>
+   <ellipse cx="50" cy="74" rx="27" ry="17" fill="#f2a7b0" stroke="#2b2420" stroke-width="2"/>
+   <ellipse cx="40" cy="74" rx="4" ry="5" fill="#9b4652"/><ellipse cx="60" cy="74" rx="4" ry="5" fill="#9b4652"/>
+   <path d="M42 85 q8 4 16 0" stroke="#9b4652" stroke-width="2" fill="none" stroke-linecap="round"/>
+  </symbol>
+ </defs>
+</svg>
+
+<main class="band">
+ <div class="wrap">
+  <h1>Tiger and Cows</h1>
+  <p class="sub">Play two people on one screen, or online with a friend on another device. The cows place first, then the sides take turns throughout.</p>
+  <div class="game">
+   <div class="frame"><div class="board" id="board" role="grid" aria-label="Game board"></div></div>
+   <div class="side">
+    <div class="card turn" id="turn" aria-live="polite"></div>
+    <div class="card tally">
+     <div><p>Cows to place</p><div class="n" id="hand">12</div><div class="dots" id="handDots"></div></div>
+     <div><p>Cows eaten</p><div class="n" id="eaten">0</div><div class="dots" id="eatDots"></div></div>
+    </div>
+    <div class="btns">
+     <button class="b" id="undo" type="button">Undo</button>
+     <button class="b main" id="new" type="button">New game</button>
+    </div>
+    <div class="card" id="online"></div>
+    <div class="card"><h2>Moves</h2><ol class="log" id="log"></ol></div>
+   </div>
+  </div>
+ </div>
+</main>
+
+<section class="band rules">
+ <div class="wrap">
+  <div>
+   <h2>Rules as given</h2>
+   <ul>
+    <li>4x4 board. The four tigers start in the corners. No cows are on the board at the start.</li>
+    <li>The cow side moves first, placing its 12 cows one at a time.</li>
+    <li>A tiger moves by stepping one square up, down, left or right into an empty square, or eats a cow by jumping horizontally or vertically over one adjacent cow onto the empty square right behind it.</li>
+    <li>Tigers win when they have eaten all the cows.</li>
+    <li>Once all 12 cows are placed, the cows must move on their turn. If no cow can move, the game is a draw.</li>
+    <li>Cows win when no tiger can move.</li>
+   </ul>
+  </div>
+  <div>
+   <h2>Guesses in this version</h2>
+   <ul>
+    <li><span class="tag">Guess</span>After each cow placement the tigers take one turn, so the sides alternate.</li>
+        
+    <li><span class="tag">Guess</span>A cow moves by stepping one square up, down, left or right into an empty square.</li>
+    <li><span class="tag">Guess</span>Eating is optional, and a tiger eats only one cow per turn (no chain jumps).</li>
+    <li><span class="tag">Guess</span>Once all cows are placed, the game is a draw if the tigers make 20 moves in a row without eating.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<script id="logic">
+const G=(()=>{
+ const N=4,D=[[-1,0],[1,0],[0,-1],[0,1]];
+ const at=(r,c)=>r>=0&&r<N&&c>=0&&c<N?r*N+c:-1;
+ const name=i=>'abcd'[i%N]+(N-Math.floor(i/N));
+ function fresh(step=true){const b=Array(16).fill(null);[0,3,12,15].forEach(i=>b[i]='T');return{b,turn:'C',hand:12,eaten:0,win:null,step,quiet:0,last:null,log:[],note:''}}
+ function tigerMoves(s){const m=[];s.b.forEach((p,i)=>{if(p!=='T')return;const r=i/N|0,c=i%N;for(const[dr,dc]of D){const n=at(r+dr,c+dc);if(n<0)continue;if(s.b[n]===null){if(s.step)m.push({from:i,to:n})}else if(s.b[n]==='C'){const j=at(r+2*dr,c+2*dc);if(j>=0&&s.b[j]===null)m.push({from:i,to:j,eat:n})}}});return m}
+ function cowMoves(s){const m=[];if(s.hand>0){s.b.forEach((p,i)=>{if(p===null)m.push({to:i,place:true})});return m}
+  s.b.forEach((p,i)=>{if(p!=='C')return;const r=i/N|0,c=i%N;for(const[dr,dc]of D){const n=at(r+dr,c+dc);if(n>=0&&s.b[n]===null)m.push({from:i,to:n})}});return m}
+ function legal(s){return s.win?[]:s.turn==='T'?tigerMoves(s):cowMoves(s)}
+ function settle(s){
+  if(s.eaten===12){s.win='T';s.note='All twelve cows are eaten.';return}
+  if(s.quiet>=20){s.win='D';s.note='Tigers made 20 moves in a row without eating.';return}
+  for(let k=0;k<3;k++){
+   if(s.turn==='T'){
+    if(tigerMoves(s).length)return;
+    if(!s.step&&s.hand>0){s.log.push({side:'T',txt:'Tigers have no jump and pass'});s.turn='C';continue}
+    s.win='C';s.note='No tiger can move.';return
+   }else{
+    if(cowMoves(s).length)return;
+    s.win='D';s.note='No cow can move.';return
+   }
+  }
+ }
+ function apply(s0,mv){
+  const s=JSON.parse(JSON.stringify(s0));s.note='';let txt;
+  if(s.turn==='C'){
+   if(mv.place){s.b[mv.to]='C';s.hand--;txt='Cow placed on '+name(mv.to)}
+   else{s.b[mv.from]=null;s.b[mv.to]='C';txt='Cow '+name(mv.from)+' to '+name(mv.to)}
+  }else{
+   s.b[mv.from]=null;s.b[mv.to]='T';
+   if(s.hand===0)s.quiet=mv.eat!=null?0:s.quiet+1;
+   if(mv.eat!=null){s.b[mv.eat]=null;s.eaten++;txt='Tiger '+name(mv.from)+' jumps over '+name(mv.eat)+' to '+name(mv.to)+' and eats the cow'}
+   else txt='Tiger '+name(mv.from)+' to '+name(mv.to)
+  }
+  s.log.push({side:s.turn,txt});s.last=mv;s.turn=s.turn==='C'?'T':'C';settle(s);return s
+ }
+ return{fresh,legal,apply,tigerMoves,cowMoves,name}
+})();
+</script>
+<script src="peerjs.min.js"></script>
+<script>
+{
+ const $=id=>document.getElementById(id);
+ let S,hist=[],sel=null;
+ const icon=k=>`<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#${k==='T'?'tiger':'cow'}"/></svg>`;
+ const sideName=k=>k==='T'?'Tigers':'Cows';
+ const other=k=>k==='T'?'C':'T';
+ // ---- online state ----
+ const NET={role:null,me:null,room:null,peer:null,conn:null,live:false,status:'',err:'',tries:0};
+ const Q=new URLSearchParams(location.search);
+ const PREFIX='tigercows-v1-';
+ const EXTRA=Q.get('peerhost')?'&peerhost='+encodeURIComponent(Q.get('peerhost')):'';
+ function peerOpts(){const h=Q.get('peerhost');if(!h)return{debug:0};const[host,port]=h.split(':');return{host,port:+port||9000,path:'/',secure:false,debug:0}}
+ const myTurn=()=>!NET.role||(NET.live&&S.turn===NET.me);
+ function render(){
+  const mv=myTurn()?G.legal(S):[],placing=S.turn==='C'&&S.hand>0&&!S.win&&myTurn();
+  const fromSel=sel==null?[]:mv.filter(m=>m.from===sel);
+  const movable=new Set(mv.filter(m=>m.from!=null).map(m=>m.from));
+  const lastTo=S.last?S.last.to:-1,lastFrom=S.last?S.last.from:-1;
+  $('board').innerHTML=S.b.map((p,i)=>{
+   const r=i/4|0,c=i%4,cls=['cell'];
+   if((r+c)%2)cls.push('alt');
+   if(i===sel)cls.push('sel');
+   if(i===lastTo||i===lastFrom)cls.push('last');
+   const t=fromSel.find(m=>m.to===i);
+   if(t)cls.push(t.eat!=null?'jump':'tgt');
+   if(fromSel.some(m=>m.eat===i))cls.push('prey');
+   if(placing&&p===null)cls.push('place');
+   const who=p==='T'?'tiger':p==='C'?'cow':'empty';
+   const co=(c===0?'<span class="co">'+(4-r)+'</span>':'')+(r===3?'<span class="co" style="left:auto;right:5px">'+'abcd'[c]+'</span>':'');
+   return `<button type="button" class="${cls.join(' ')}" data-i="${i}" aria-label="${G.name(i)} ${who}${movable.has(i)?', can move':''}">${p?icon(p):''}${co}</button>`
+  }).join('');
+  const T=$('turn');T.classList.toggle('win',!!S.win);
+  const who=k=>NET.role?(k===NET.me?' (you)':' (friend)'):'';
+  if(S.win){const yours=NET.role&&S.win!=='D'?(S.win===NET.me?' You win!':' Your friend wins.'):'';T.innerHTML=icon(S.win==='D'?'C':S.win)+`<div><b>${S.win==='T'?'Tigers win':S.win==='C'?'Cows win':'Draw'}</b><span>${S.note}${yours} Press New game to play again.</span></div>`}
+  else if(NET.role&&!NET.live){T.innerHTML=icon(NET.me||'C')+`<div><b>Waiting for your friend</b><span>${NET.role==='host'?'Send them the link below. The game starts when they open it.':'Connecting to the game…'}</span></div>`}
+  else if(NET.role&&S.turn!==NET.me){T.innerHTML=icon(S.turn)+`<div><b>${sideName(S.turn)} to play${who(S.turn)}</b><span>Waiting for your friend's move.</span></div>`}
+  else if(S.turn==='C'){T.innerHTML=icon('C')+`<div><b>Cows to play${who('C')}</b><span>${S.hand>0?'Tap any empty square to place a cow.':sel==null?'Tap a cow, then an empty square next to it. Cows must move.':'Tap a blue dot to move, or another cow.'}</span></div>`}
+  else{T.innerHTML=icon('T')+`<div><b>Tigers to play${who('T')}</b><span>${sel==null?'Tap a tiger to see its moves.':'Red rings eat a cow. Blue dots are steps.'+(S.hand===0?' Moves without eating: '+S.quiet+' of 20.':'')}</span></div>`}
+  $('hand').textContent=S.hand;$('eaten').textContent=S.eaten;
+  $('handDots').innerHTML='<i></i>'.repeat(S.hand);
+  $('eatDots').innerHTML='<i class="gone"></i>'.repeat(S.eaten);
+  $('log').innerHTML=S.log.map(l=>'<li></li>').join('');
+  [...$('log').children].forEach((li,k)=>li.textContent=S.log[k].txt);
+  $('log').scrollTop=1e6;
+  $('undo').disabled=!hist.length||!!NET.role;
+  $('undo').hidden=!!NET.role;
+  renderOnline();
+ }
+ function renderOnline(){
+  const O=$('online');
+  if(!NET.role){O.innerHTML=`<h2>Play online</h2><p class="note">Play a friend on another phone or computer. Pick your side, then send them the link.</p><div class="btns"><button class="b" type="button" data-host="C">I'll play cows</button><button class="b" type="button" data-host="T">I'll play tigers</button></div>`;return}
+  const link=location.origin+location.pathname+'?join='+NET.room+EXTRA;
+  let h=`<h2>Online game</h2><p class="note">${NET.me?`You are the <b>${sideName(NET.me)}</b>. `:''}`;
+  h+=NET.err?`<b class="bad"></b>`:`<span class="st"></span>`;h+='</p>';
+  if(NET.role==='host')h+=`<label class="lnk"><span>Link for your friend</span><input id="lnk" readonly value=""></label><div class="btns"><button class="b" type="button" id="copy">Copy link</button>${navigator.share?'<button class="b" type="button" id="share">Share</button>':''}<button class="b" type="button" id="leave">Leave online game</button></div>`;
+  else h+=`<div class="btns">${NET.err||!NET.live?'<button class="b" type="button" id="retry">Reconnect</button>':''}<button class="b" type="button" id="leave">Leave online game</button></div>`;
+  O.innerHTML=h;
+  const st=O.querySelector('.st,.bad');st.textContent=NET.err||NET.status;
+  const L=$('lnk');if(L)L.value=link;
+ }
+ // ---- moves ----
+ const same=(a,b)=>a.to===b.to&&(a.from??null)===(b.from??null)&&!!a.place===!!b.place;
+ function play(m){
+  if(NET.role==='guest'){send({t:'move',m:{from:m.from,to:m.to,place:!!m.place}});sel=null;return render()}
+  hist.push(S);if(hist.length>300)hist.shift();S=G.apply(S,m);sel=null;render();
+  if(NET.role==='host')broadcast();
+ }
+ function newGame(){
+  if(NET.role==='guest'){send({t:'new'});return}
+  S=G.fresh(true);hist=[];sel=null;render();if(NET.role==='host')broadcast();
+ }
+ $('board').addEventListener('click',e=>{
+  const b=e.target.closest('.cell');if(!b||S.win||!myTurn())return;
+  const i=+b.dataset.i,mv=G.legal(S);
+  const place=mv.find(m=>m.place&&m.to===i);if(place)return play(place);
+  if(sel!=null){const m=mv.find(m=>m.from===sel&&m.to===i);if(m)return play(m)}
+  const mine=S.turn==='T'?'T':'C';
+  sel=S.b[i]===mine&&mv.some(m=>m.from===i)&&sel!==i?i:null;render();
+  const f=$('board').querySelector(`[data-i="${i}"]`);f&&f.focus();
+ });
+ $('undo').addEventListener('click',()=>{if(hist.length&&!NET.role){S=hist.pop();sel=null;render()}});
+ let armed=0;
+ $('new').addEventListener('click',()=>{
+  if(NET.role&&!S.win&&Date.now()-armed>4000){armed=Date.now();$('new').textContent='Tap again to restart';setTimeout(()=>{$('new').textContent='New game'},4000);return}
+  armed=0;$('new').textContent='New game';newGame();
+ });
+ // ---- networking ----
+ function setStatus(t,err){NET.status=t;NET.err=err?t:'';render()}
+ function send(d){if(NET.conn&&NET.conn.open)NET.conn.send(d)}
+ function broadcast(){send({t:'state',S,hostSide:NET.me});try{localStorage.setItem('tc-host-'+NET.room,JSON.stringify({S,me:NET.me}))}catch(e){}}
+ function newRoom(){const a='abcdefghjkmnpqrstuvwxyz23456789',r=new Uint8Array(8);crypto.getRandomValues(r);return[...r].map(x=>a[x%a.length]).join('')}
+ function noPeer(){if(typeof Peer==='undefined'){setStatus('Online play could not load. Check your connection and reload the page.',true);return true}}
+ function leave(){
+  try{NET.peer&&NET.peer.destroy()}catch(e){}
+  if(NET.role==='host')try{localStorage.removeItem('tc-host-'+NET.room)}catch(e){}
+  Object.assign(NET,{role:null,me:null,room:null,peer:null,conn:null,live:false,status:'',err:'',tries:0});
+  history.replaceState(null,'',location.pathname);sel=null;render();
+ }
+ function host(side,room){
+  NET.role='host';NET.me=side;NET.room=room;NET.live=false;
+  history.replaceState(null,'',location.pathname+'?host='+room+'&side='+side+EXTRA);
+  setStatus('Starting…');if(noPeer())return;
+  const p=new Peer(PREFIX+room,peerOpts());NET.peer=p;
+  p.on('open',()=>{NET.tries=0;setStatus(NET.live?'Your friend is connected.':'Waiting for your friend to open the link.')});
+  p.on('connection',c=>{
+   c.on('open',()=>{if(NET.conn&&NET.conn!==c)try{NET.conn.close()}catch(e){}NET.conn=c;NET.live=true;sel=null;setStatus('Your friend is connected.');broadcast()});
+   c.on('data',d=>{if(c!==NET.conn||!d)return;
+    if(d.t==='hello')broadcast();
+    else if(d.t==='new'){S=G.fresh(true);hist=[];sel=null;render();broadcast()}
+    else if(d.t==='move'&&S.turn===other(NET.me)&&!S.win){const m=G.legal(S).find(x=>same(x,d.m||{}));if(m){hist.push(S);S=G.apply(S,m);sel=null;render()}broadcast()}
+   });
+   c.on('close',()=>{if(c===NET.conn){NET.conn=null;NET.live=false;setStatus('Your friend left. They can open the same link again to come back.')}});
+  });
+  p.on('disconnected',()=>{if(NET.peer===p&&!p.destroyed)setTimeout(()=>{try{p.reconnect()}catch(e){}},1500)});
+  p.on('error',e=>{if(NET.peer!==p)return;
+   if(e.type==='unavailable-id'&&NET.tries++<6){setStatus('Reopening your game…');p.destroy();setTimeout(()=>{if(NET.role==='host'&&NET.room===room)host(side,room)},4000);return}
+   if(e.type==='peer-unavailable')return;
+   setStatus('Connection problem ('+e.type+'). Reload the page to try again.',true)});
+ }
+ function join(room){
+  NET.role='guest';NET.room=room;NET.live=false;NET.me=null;
+  setStatus('Connecting…');if(noPeer())return;
+  try{NET.peer&&NET.peer.destroy()}catch(e){}
+  const p=new Peer(peerOpts());NET.peer=p;
+  p.on('open',()=>{
+   const c=p.connect(PREFIX+room,{reliable:true});NET.conn=c;
+   c.on('open',()=>{c.send({t:'hello'})});
+   c.on('data',d=>{if(c!==NET.conn||!d||d.t!=='state'||!d.S||!d.S.b)return;S=d.S;hist=[];NET.me=other(d.hostSide);if(!NET.live)sel=null;NET.live=true;NET.tries=0;NET.err='';NET.status='Connected to your friend.';render()});
+   c.on('close',()=>{if(c===NET.conn){NET.live=false;setStatus('Lost the connection to your friend. Trying again…',true);autoRetry(room)}});
+  });
+  p.on('error',e=>{if(NET.peer!==p)return;NET.live=false;
+   setStatus(e.type==='peer-unavailable'?'This game is not open right now. Ask your friend to open the game on their device, then tap Reconnect.':'Connection problem ('+e.type+'). Tap Reconnect to try again.',true);autoRetry(room)});
+ }
+ function autoRetry(room){if(NET.tries++<4)setTimeout(()=>{if(NET.role==='guest'&&NET.room===room&&!NET.live)join(room)},4000)}
+ $('online').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.host){S=G.fresh(true);hist=[];sel=null;host(b.dataset.host,newRoom())}
+  else if(b.id==='leave')leave();
+  else if(b.id==='retry'){NET.tries=0;join(NET.room)}
+  else if(b.id==='copy'){const L=$('lnk');try{await navigator.clipboard.writeText(L.value);b.textContent='Copied'}catch(x){L.select();document.execCommand('copy');b.textContent='Copied'}setTimeout(()=>{b.textContent='Copy link'},2000)}
+  else if(b.id==='share'){try{await navigator.share({title:'Tiger and Cows',text:'Play Tiger and Cows with me',url:$('lnk').value})}catch(x){}}
+ });
+ // ---- start ----
+ const ok=r=>r&&/^[a-z0-9]{4,16}$/.test(r);
+ const jr=Q.get('join'),hr=Q.get('host'),hs=Q.get('side');
+ if(ok(jr)){S=G.fresh(true);join(jr)}
+ else if(ok(hr)&&(hs==='C'||hs==='T')){let d=null;try{d=JSON.parse(localStorage.getItem('tc-host-'+hr))}catch(e){}S=d&&d.S&&d.S.b?d.S:G.fresh(true);host(hs,hr)}
+ else{
+  const h=window.claude?.hot;
+  h?.snapshot?.(()=>({v:6,S,hist}));
+  const start=d=>{const ok=d&&d.v===6&&d.S&&d.S.b;S=ok?d.S:G.fresh(true);hist=ok&&Array.isArray(d.hist)?d.hist:[];render()};
+  h?.ready?h.ready(start):start(h?.data??{});
+ }
+}
+</script>
+</body>
+</html>
