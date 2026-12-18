@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tiger and Cows</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%90%AF%3C/text%3E%3C/svg%3E">
-<meta name="claude:search" content="A two-player Tiger and Cows board game on a 4x4 grid, played on one screen or online between two devices. One player places twelve cows and then moves them, the other moves four tigers that step around and eat cows by jumping over them. Cartoon tiger and cow pieces sit on a straw-coloured wooden board with undo, new game and a rules panel. Similar to traditional hunt games such as Bagh-Chal.">
+<meta name="claude:search" content="A two-player Tiger and Cows board game on a 4x4 grid, played on one screen, against the computer, or online between two devices. One player places twelve cows and then moves them, the other moves four tigers that step around and eat cows by jumping over them. Cartoon tiger and cow pieces sit on a straw-coloured wooden board with undo, new game and a rules panel. Similar to traditional hunt games such as Bagh-Chal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -61,7 +61,10 @@ button.b:focus-visible{outline:3px solid #1a5fd0;outline-offset:2px}
 .bad{color:var(--red)}
 .lnk{display:grid;gap:4px;margin-bottom:12px;font-weight:600}
 .lnk input{font:16px Rubik,system-ui,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:2px solid var(--ink);background:transparent;color:var(--ink);width:100%}
-#online h2{margin-bottom:6px}
+#online h2,#vs h2{margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.seg .b{padding:0 16px}
+.seg .b.on{background:var(--ink);color:var(--bg)}
 .log{max-height:180px;overflow:auto;margin:0;padding-left:22px;color:var(--soft)}
 .log li:last-child{color:var(--ink);font-weight:600}
 .rules{background:var(--wood2);color:#f6ead2}
@@ -110,7 +113,7 @@ h2{font-size:24px;margin:0 0 10px}
 <main class="band">
  <div class="wrap">
   <h1>Tiger and Cows</h1>
-  <p class="sub">Play two people on one screen, or online with a friend on another device. The cows place first, then the sides take turns throughout.</p>
+  <p class="sub">Play two people on one screen, against the computer, or online with a friend on another device. The cows place first, then the sides take turns throughout.</p>
   <div class="game">
    <div class="frame"><div class="board" id="board" role="grid" aria-label="Game board"></div></div>
    <div class="side">
@@ -123,6 +126,7 @@ h2{font-size:24px;margin:0 0 10px}
      <button class="b" id="undo" type="button">Undo</button>
      <button class="b main" id="new" type="button">New game</button>
     </div>
+    <div class="card" id="vs"></div>
     <div class="card" id="online"></div>
     <div class="card"><h2>Moves</h2><ol class="log" id="log"></ol></div>
    </div>
@@ -196,6 +200,69 @@ const G=(()=>{
  return{fresh,legal,apply,tigerMoves,cowMoves,name}
 })();
 </script>
+<script id="ai">
+const AI=(()=>{
+ const N=4,ADJ=[];
+ for(let i=0;i<16;i++){const r=i>>2,c=i&3,l=[];for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]]){const r1=r+dr,c1=c+dc;if(r1<0||r1>3||c1<0||c1>3)continue;const r2=r+2*dr,c2=c+2*dc;l.push([r1*4+c1,r2>=0&&r2<4&&c2>=0&&c2<4?r2*4+c2:-1])}ADJ.push(l)}
+ const WIN=100000;
+ // moves: [from,to,eat]  from=-1 => place
+ function gen(P){const b=P.b,m=[];
+  if(P.turn===1){for(let i=0;i<16;i++)if(b[i]===1)for(const[n,j]of ADJ[i]){if(b[n]===0)m.push([i,n,-1]);else if(b[n]===2&&j>=0&&b[j]===0)m.push([i,j,n])}}
+  else if(P.hand>0){for(let i=0;i<16;i++)if(b[i]===0)m.push([-1,i,-1])}
+  else{for(let i=0;i<16;i++)if(b[i]===2)for(const[n]of ADJ[i])if(b[n]===0)m.push([i,n,-1])}
+  return m}
+ function make(P,m){const u=[P.quiet];const[f,t,e]=m;
+  if(P.turn===2){if(f<0){P.b[t]=2;P.hand--}else{P.b[f]=0;P.b[t]=2}}
+  else{P.b[f]=0;P.b[t]=1;if(P.hand===0)P.quiet=e>=0?0:P.quiet+1;if(e>=0){P.b[e]=0;P.eaten++}}
+  P.turn=3-P.turn;return u}
+ function unmake(P,m,u){P.turn=3-P.turn;const[f,t,e]=m;P.quiet=u[0];
+  if(P.turn===2){if(f<0){P.b[t]=0;P.hand++}else{P.b[t]=0;P.b[f]=2}}
+  else{P.b[t]=0;P.b[f]=1;if(e>=0){P.b[e]=2;P.eaten--}}}
+ // static eval, tiger's point of view
+ function evalT(P){const b=P.b;let mob=0,cap=0,threatened=0;const hit=new Uint8Array(16);
+  for(let i=0;i<16;i++)if(b[i]===1)for(const[n,j]of ADJ[i]){if(b[n]===0)mob++;else if(b[n]===2&&j>=0&&b[j]===0){cap++;if(!hit[n]){hit[n]=1;threatened++}}}
+  let v=P.eaten*100+mob*4+threatened*(P.turn===1?40:12)+cap*3;
+  if(mob+cap===0)v-=60;
+  return v}
+ function search(S,opt){
+  const P={b:S.b.map(p=>p==='T'?1:p==='C'?2:0),turn:S.turn==='T'?1:2,hand:S.hand,eaten:S.eaten,quiet:S.quiet};
+  const TT=new Map(),deadline=performance.now()+(opt.ms||500);let nodes=0,stop=false;
+  const key=()=>P.b.join('')+P.turn+P.hand+'.'+P.quiet;
+  function nm(d,a,bt,ply){
+   if((++nodes&1023)===0&&performance.now()>deadline)stop=true;
+   if(stop)return 0;
+   const sg=P.turn===1?1:-1;
+   if(P.eaten>=12)return sg*(WIN-ply);
+   if(P.quiet>=20)return 0;
+   const ms=gen(P);
+   if(!ms.length)return P.turn===1?-(WIN-ply):0;
+   if(d<=0)return sg*evalT(P);
+   const k=key(),te=TT.get(k);let best=null;
+   if(te){if(te.d>=d){if(te.f===0)return te.v;if(te.f===1&&te.v>=bt)return te.v;if(te.f===2&&te.v<=a)return te.v}best=te.m}
+   ms.sort((x,y)=>(y[2]>=0)-(x[2]>=0));
+   if(best){const i=ms.findIndex(x=>x[0]===best[0]&&x[1]===best[1]);if(i>0)ms.unshift(ms.splice(i,1)[0])}
+   const a0=a;let bv=-Infinity,bm=ms[0];
+   for(const m of ms){const u=make(P,m);const v=-nm(d-1,-bt,-a,ply+1);unmake(P,m,u);if(stop)return 0;
+    if(v>bv){bv=v;bm=m}if(v>a)a=v;if(a>=bt)break}
+   TT.set(k,{d,v:bv,f:bv<=a0?2:bv>=bt?1:0,m:bm});return bv}
+  // root
+  let root=gen(P);for(let i=root.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[root[i],root[j]]=[root[j],root[i]]}
+  let choice=root[0],scores=null;
+  for(let d=1;d<=(opt.depth||40);d++){
+   const sc=[];let bv=-Infinity,bm=null;
+   root.sort((x,y)=>x===choice?-1:y===choice?1:0);
+   for(const m of root){const u=make(P,m);const v=-nm(d-1,-Infinity,Infinity,1);unmake(P,m,u);if(stop)break;sc.push([m,v]);if(v>bv){bv=v;bm=m}}
+   if(stop&&d>1)break;
+   choice=bm||choice;scores=sc;
+   if(Math.abs(bv)>WIN-100)break;
+  }
+  if(opt.noise&&scores){let bv=-Infinity;for(const[m,v]of scores){const n=v+Math.random()*opt.noise;if(n>bv){bv=n;choice=m}}}
+  const[f,t,e]=choice;return f<0?{to:t,place:true}:e>=0?{from:f,to:t,eat:e}:{from:f,to:t};
+ }
+ const LEVELS={easy:{depth:2,noise:120,ms:300},medium:{depth:4,noise:15,ms:400},hard:{ms:900}};
+ return{pick:(S,level)=>search(S,LEVELS[level]||LEVELS.medium),gen,make,unmake};
+})();
+</script>
 <script src="peerjs.min.js"></script>
 <script>
 {
@@ -210,7 +277,9 @@ const G=(()=>{
  const PREFIX='tigercows-v1-';
  const EXTRA=Q.get('peerhost')?'&peerhost='+encodeURIComponent(Q.get('peerhost')):'';
  function peerOpts(){const h=Q.get('peerhost');if(!h)return{debug:0};const[host,port]=h.split(':');return{host,port:+port||9000,path:'/',secure:false,debug:0}}
- const myTurn=()=>!NET.role||(NET.live&&S.turn===NET.me);
+ const VS={me:null,level:'medium',thinking:false,token:0};
+ const LV={easy:'Easy',medium:'Medium',hard:'Hard'};
+ const myTurn=()=>NET.role?(NET.live&&S.turn===NET.me):VS.me?(S.turn===VS.me&&!VS.thinking):true;
  function render(){
   const mv=myTurn()?G.legal(S):[],placing=S.turn==='C'&&S.hand>0&&!S.win&&myTurn();
   const fromSel=sel==null?[]:mv.filter(m=>m.from===sel);
@@ -230,9 +299,10 @@ const G=(()=>{
    return `<button type="button" class="${cls.join(' ')}" data-i="${i}" aria-label="${G.name(i)} ${who}${movable.has(i)?', can move':''}">${p?icon(p):''}${co}</button>`
   }).join('');
   const T=$('turn');T.classList.toggle('win',!!S.win);
-  const who=k=>NET.role?(k===NET.me?' (you)':' (friend)'):'';
-  if(S.win){const yours=NET.role&&S.win!=='D'?(S.win===NET.me?' You win!':' Your friend wins.'):'';T.innerHTML=icon(S.win==='D'?'C':S.win)+`<div><b>${S.win==='T'?'Tigers win':S.win==='C'?'Cows win':'Draw'}</b><span>${S.note}${yours} Press New game to play again.</span></div>`}
+  const who=k=>NET.role?(k===NET.me?' (you)':' (friend)'):VS.me?(k===VS.me?' (you)':' (computer)'):'';
+  if(S.win){const yours=NET.role&&S.win!=='D'?(S.win===NET.me?' You win!':' Your friend wins.'):VS.me&&S.win!=='D'?(S.win===VS.me?' You win!':' The computer wins.'):'';T.innerHTML=icon(S.win==='D'?'C':S.win)+`<div><b>${S.win==='T'?'Tigers win':S.win==='C'?'Cows win':'Draw'}</b><span>${S.note}${yours} Press New game to play again.</span></div>`}
   else if(NET.role&&!NET.live){T.innerHTML=icon(NET.me||'C')+`<div><b>Waiting for your friend</b><span>${NET.role==='host'?'Send them the link below. The game starts when they open it.':'Connecting to the game…'}</span></div>`}
+  else if(VS.me&&S.turn!==VS.me){T.innerHTML=icon(S.turn)+`<div><b>${sideName(S.turn)} to play${who(S.turn)}</b><span>The computer is thinking…</span></div>`}
   else if(NET.role&&S.turn!==NET.me){T.innerHTML=icon(S.turn)+`<div><b>${sideName(S.turn)} to play${who(S.turn)}</b><span>Waiting for your friend's move.</span></div>`}
   else if(S.turn==='C'){T.innerHTML=icon('C')+`<div><b>Cows to play${who('C')}</b><span>${S.hand>0?'Tap any empty square to place a cow.':sel==null?'Tap a cow, then an empty square next to it. Cows must move.':'Tap a blue dot to move, or another cow.'}</span></div>`}
   else{T.innerHTML=icon('T')+`<div><b>Tigers to play${who('T')}</b><span>${sel==null?'Tap a tiger to see its moves.':'Red rings eat a cow. Blue dots are steps.'+(S.hand===0?' Moves without eating: '+S.quiet+' of 20.':'')}</span></div>`}
@@ -242,10 +312,31 @@ const G=(()=>{
   $('log').innerHTML=S.log.map(l=>'<li></li>').join('');
   [...$('log').children].forEach((li,k)=>li.textContent=S.log[k].txt);
   $('log').scrollTop=1e6;
-  $('undo').disabled=!hist.length||!!NET.role;
+  $('undo').disabled=!hist.length||!!NET.role||VS.thinking;
   $('undo').hidden=!!NET.role;
-  renderOnline();
+  renderOnline();renderVs();
  }
+ function renderVs(){
+  const V=$('vs');V.hidden=!!NET.role;if(NET.role)return;
+  const lv=`<div class="seg" role="group" aria-label="Computer level">${Object.keys(LV).map(k=>`<button type="button" class="b${k===VS.level?' on':''}" data-level="${k}" aria-pressed="${k===VS.level}">${LV[k]}</button>`).join('')}</div>`;
+  if(!VS.me){V.innerHTML=`<h2>Play the computer</h2><p class="note">Pick how strong the computer is, then pick your side.</p>${lv}<div class="btns"><button class="b" type="button" data-vs="C">I'll play cows</button><button class="b" type="button" data-vs="T">I'll play tigers</button></div>`;return}
+  V.innerHTML=`<h2>Playing the computer</h2><p class="note">You are the <b>${sideName(VS.me)}</b>. The computer plays the ${sideName(other(VS.me)).toLowerCase()}. You can change its level at any time.</p>${lv}<div class="btns"><button class="b" type="button" id="vsSwap">Switch sides</button><button class="b" type="button" id="vsLeave">Back to two players</button></div>`;
+ }
+ function aiTurn(){
+  if(!VS.me||S.win||S.turn===VS.me)return;
+  const tok=++VS.token;VS.thinking=true;sel=null;render();
+  setTimeout(()=>{
+   if(tok!==VS.token)return;
+   const r=AI.pick(S,VS.level);
+   if(tok!==VS.token)return;
+   const m=G.legal(S).find(x=>x.to===r.to&&(x.from??null)===(r.from??null)&&!!x.place===!!r.place);
+   VS.thinking=false;
+   if(m){hist.push(S);if(hist.length>300)hist.shift();S=G.apply(S,m)}
+   render();aiTurn();
+  },450);
+ }
+ function stopAi(){VS.token++;VS.thinking=false}
+ function startVs(side){stopAi();VS.me=side;S=G.fresh(true);hist=[];sel=null;render();aiTurn()}
  function renderOnline(){
   const O=$('online');
   if(!NET.role){O.innerHTML=`<h2>Play online</h2><p class="note">Play a friend on another phone or computer. Pick your side, then send them the link.</p><div class="btns"><button class="b" type="button" data-host="C">I'll play cows</button><button class="b" type="button" data-host="T">I'll play tigers</button></div>`;return}
@@ -264,10 +355,11 @@ const G=(()=>{
   if(NET.role==='guest'){send({t:'move',m:{from:m.from,to:m.to,place:!!m.place}});sel=null;return render()}
   hist.push(S);if(hist.length>300)hist.shift();S=G.apply(S,m);sel=null;render();
   if(NET.role==='host')broadcast();
+  aiTurn();
  }
  function newGame(){
   if(NET.role==='guest'){send({t:'new'});return}
-  S=G.fresh(true);hist=[];sel=null;render();if(NET.role==='host')broadcast();
+  stopAi();S=G.fresh(true);hist=[];sel=null;render();if(NET.role==='host')broadcast();aiTurn();
  }
  $('board').addEventListener('click',e=>{
   const b=e.target.closest('.cell');if(!b||S.win||!myTurn())return;
@@ -278,7 +370,16 @@ const G=(()=>{
   sel=S.b[i]===mine&&mv.some(m=>m.from===i)&&sel!==i?i:null;render();
   const f=$('board').querySelector(`[data-i="${i}"]`);f&&f.focus();
  });
- $('undo').addEventListener('click',()=>{if(hist.length&&!NET.role){S=hist.pop();sel=null;render()}});
+ $('undo').addEventListener('click',()=>{if(!hist.length||NET.role)return;stopAi();
+  if(VS.me){do{S=hist.pop()}while(hist.length&&S.turn!==VS.me)}else S=hist.pop();
+  sel=null;render();aiTurn()});
+ $('vs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.level){VS.level=b.dataset.level;render()}
+  else if(b.dataset.vs)startVs(b.dataset.vs);
+  else if(b.id==='vsSwap')startVs(other(VS.me));
+  else if(b.id==='vsLeave'){stopAi();VS.me=null;render()}
+ });
  let armed=0;
  $('new').addEventListener('click',()=>{
   if(NET.role&&!S.win&&Date.now()-armed>4000){armed=Date.now();$('new').textContent='Tap again to restart';setTimeout(()=>{$('new').textContent='New game'},4000);return}
@@ -334,7 +435,7 @@ const G=(()=>{
  function autoRetry(room){if(NET.tries++<4)setTimeout(()=>{if(NET.role==='guest'&&NET.room===room&&!NET.live)join(room)},4000)}
  $('online').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.host){S=G.fresh(true);hist=[];sel=null;host(b.dataset.host,newRoom())}
+  if(b.dataset.host){stopAi();VS.me=null;S=G.fresh(true);hist=[];sel=null;host(b.dataset.host,newRoom())}
   else if(b.id==='leave')leave();
   else if(b.id==='retry'){NET.tries=0;join(NET.room)}
   else if(b.id==='copy'){const L=$('lnk');try{await navigator.clipboard.writeText(L.value);b.textContent='Copied'}catch(x){L.select();document.execCommand('copy');b.textContent='Copied'}setTimeout(()=>{b.textContent='Copy link'},2000)}
@@ -347,8 +448,8 @@ const G=(()=>{
  else if(ok(hr)&&(hs==='C'||hs==='T')){let d=null;try{d=JSON.parse(localStorage.getItem('tc-host-'+hr))}catch(e){}S=d&&d.S&&d.S.b?d.S:G.fresh(true);host(hs,hr)}
  else{
   const h=window.claude?.hot;
-  h?.snapshot?.(()=>({v:6,S,hist}));
-  const start=d=>{const ok=d&&d.v===6&&d.S&&d.S.b;S=ok?d.S:G.fresh(true);hist=ok&&Array.isArray(d.hist)?d.hist:[];render()};
+  h?.snapshot?.(()=>({v:6,S,hist,vs:{me:VS.me,level:VS.level}}));
+  const start=d=>{const ok=d&&d.v===6&&d.S&&d.S.b;S=ok?d.S:G.fresh(true);hist=ok&&Array.isArray(d.hist)?d.hist:[];if(ok&&d.vs){VS.me=d.vs.me==='C'||d.vs.me==='T'?d.vs.me:null;if(LV[d.vs.level])VS.level=d.vs.level}render();aiTurn()};
   h?.ready?h.ready(start):start(h?.data??{});
  }
 }
